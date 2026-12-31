@@ -52,7 +52,9 @@ def check_uimage(path):
         errs.append(f"type 非 Kernel Image(2): {typ}")
     if load != 0x8000:
         errs.append(f"load 地址非 0x8000: 0x{load:x}")
-    if size > KERNEL_PART_SIZE - 64:
+    if "initramfs" in os.path.basename(path):
+        notes.append(f"initramfs 镜像 {size + 64}B，仅 TFTP 内存试跑，不写入 NAND 4MiB kernel 分区")
+    elif size > KERNEL_PART_SIZE - 64:
         errs.append(f"内核 {size}B 超过 kernel 分区上限 {KERNEL_PART_SIZE - 64}B")
     else:
         notes.append(f"kernel 分区占用: {size + 64}/{KERNEL_PART_SIZE} B ({(size + 64) / 1024:.0f}/4096 KiB)")
