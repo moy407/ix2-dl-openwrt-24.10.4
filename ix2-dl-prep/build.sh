@@ -57,20 +57,18 @@ grep -q 'CONFIG_TARGET_kirkwood_generic_DEVICE_lenovo_ix2-dl=y' .config || {
 
 mkdir -p "$PREP/tftp"
 
-echo "[5/6] 编译 initramfs-uImage（仅内存试跑用）"
-make -j"$(nproc)" CONFIG_TARGET_ROOTFS_INITRAMFS=y
-# OpenWrt 设备 ID 为 lenovo_ix2-dl，文件名用下划线，勿写成 lenovo-ix2-dl
-cp bin/targets/kirkwood/generic/*lenovo_ix2-dl-initramfs-uImage "$PREP/tftp/"
-
-echo "[6/6] 编译 sysupgrade.bin / factory.bin（落盘用）"
-# V=s 保证镜像阶段若失败能输出完整命令和错误（增量阶段日志量很小）
-make -j"$(nproc)" V=s CONFIG_TARGET_ROOTFS_INITRAMFS=n || {
-  echo "      [诊断] bin/targets/kirkwood/generic 内容："
-  ls -lh bin/targets/kirkwood/generic/ || true
-  exit 1
-}
+# 注意：OpenWrt 的 kernel-defaults.mk 用 ifneq ($(CONFIG_TARGET_ROOTFS_INITRAMFS),)
+# 判断分支，命令行传 CONFIG_TARGET_ROOTFS_INITRAMFS=n 会被当成非空而误入 initramfs 分支，
+# 生成 "{ ; ..." 非法 shell 语句。因此必须先编普通镜像，再单独编 initramfs，且永不传 =n。
+echo "[5/6] 编译 sysupgrade.bin / factory.bin（落盘用，.config 默认不启用 initramfs）"
+make -j"$(nproc)"
 cp bin/targets/kirkwood/generic/*lenovo_ix2-dl-sysupgrade.bin "$PREP/tftp/"
 cp bin/targets/kirkwood/generic/*lenovo_ix2-dl-factory.bin "$PREP/tftp/" 2>/dev/null || echo "      未生成 factory.bin（仅 sysupgrade.bin）"
+
+echo "[6/6] 编译 initramfs-uImage（仅内存试跑用）"
+# 设备 ID 为 lenovo_ix2-dl，文件名用下划线，勿写成 lenovo-ix2-dl
+make -j"$(nproc)" V=s CONFIG_TARGET_ROOTFS_INITRAMFS=y
+cp bin/targets/kirkwood/generic/*lenovo_ix2-dl-initramfs-uImage "$PREP/tftp/"
 
 python3 "$PREP/verify_image.py" "$PREP/tftp" --dts "$TOPDIR/target/linux/kirkwood/files-6.6/arch/arm/boot/dts/marvell/kirkwood-lenovo-ix2-dl.dts"
 echo "完成。TFTP 目录：$PREP/tftp"
