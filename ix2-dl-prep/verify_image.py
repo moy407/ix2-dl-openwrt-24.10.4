@@ -59,15 +59,19 @@ def check_uimage(path):
     else:
         notes.append(f"kernel 分区占用: {size + 64}/{KERNEL_PART_SIZE} B ({(size + 64) / 1024:.0f}/4096 KiB)")
 
-    # 查找内嵌 DTB：从 uImage 数据尾部向前对齐搜索
+    # 查找内嵌 DTB：从 uImage 数据尾部向前按 4 字节对齐搜索
+    # 注意 DTB 紧跟数据末尾时，起始偏移未必与 (end-8) 同余，不能直接按 end-8 步进
     end = min(len(data), 64 + size)
     dtb = None
-    for off in range(end - 8, 63, -4):
-        if struct.unpack_from(">I", data, off)[0] == DTB_MAGIC:
+    magic_bytes = struct.pack(">I", DTB_MAGIC)
+    off = data.rfind(magic_bytes, 64, end - 8)
+    while off >= 64:
+        if off % 4 == 0:
             totalsize = struct.unpack_from(">I", data, off + 4)[0]
             if 64 <= totalsize <= end - off:
                 dtb = (off, totalsize)
                 break
+        off = data.rfind(magic_bytes, 64, off)
     if dtb is None:
         errs.append("未找到内嵌 DTB (magic 0xd00dfeed)")
     else:
