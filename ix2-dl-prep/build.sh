@@ -63,7 +63,12 @@ make -j"$(nproc)" CONFIG_TARGET_ROOTFS_INITRAMFS=y
 cp bin/targets/kirkwood/generic/*lenovo_ix2-dl-initramfs-uImage "$PREP/tftp/"
 
 echo "[6/6] 编译 sysupgrade.bin / factory.bin（落盘用）"
-make -j"$(nproc)" CONFIG_TARGET_ROOTFS_INITRAMFS=n
+# V=s 保证镜像阶段若失败能输出完整命令和错误（增量阶段日志量很小）
+make -j"$(nproc)" V=s CONFIG_TARGET_ROOTFS_INITRAMFS=n || {
+  echo "      [诊断] bin/targets/kirkwood/generic 内容："
+  ls -lh bin/targets/kirkwood/generic/ || true
+  exit 1
+}
 cp bin/targets/kirkwood/generic/*lenovo_ix2-dl-sysupgrade.bin "$PREP/tftp/"
 cp bin/targets/kirkwood/generic/*lenovo_ix2-dl-factory.bin "$PREP/tftp/" 2>/dev/null || echo "      未生成 factory.bin（仅 sysupgrade.bin）"
 
