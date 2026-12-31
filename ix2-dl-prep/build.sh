@@ -59,12 +59,13 @@ mkdir -p "$PREP/tftp"
 
 echo "[5/6] 编译 initramfs-uImage（仅内存试跑用）"
 make -j"$(nproc)" CONFIG_TARGET_ROOTFS_INITRAMFS=y
-cp bin/targets/kirkwood/generic/*lenovo-ix2-dl-initramfs-uImage "$PREP/tftp/"
+# OpenWrt 设备 ID 为 lenovo_ix2-dl，文件名用下划线，勿写成 lenovo-ix2-dl
+cp bin/targets/kirkwood/generic/*lenovo_ix2-dl-initramfs-uImage "$PREP/tftp/"
 
 echo "[6/6] 编译 sysupgrade.bin / factory.bin（落盘用）"
 make -j"$(nproc)" CONFIG_TARGET_ROOTFS_INITRAMFS=n
-cp bin/targets/kirkwood/generic/*lenovo-ix2-dl-sysupgrade.bin "$PREP/tftp/"
-cp bin/targets/kirkwood/generic/*lenovo-ix2-dl-factory.bin "$PREP/tftp/" 2>/dev/null || echo "      未生成 factory.bin（仅 sysupgrade.bin）"
+cp bin/targets/kirkwood/generic/*lenovo_ix2-dl-sysupgrade.bin "$PREP/tftp/"
+cp bin/targets/kirkwood/generic/*lenovo_ix2-dl-factory.bin "$PREP/tftp/" 2>/dev/null || echo "      未生成 factory.bin（仅 sysupgrade.bin）"
 
 python3 "$PREP/verify_image.py" "$PREP/tftp" --dts "$TOPDIR/target/linux/kirkwood/files-6.6/arch/arm/boot/dts/marvell/kirkwood-lenovo-ix2-dl.dts"
 echo "完成。TFTP 目录：$PREP/tftp"
