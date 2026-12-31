@@ -12,6 +12,8 @@ MIRROR="${2:-}"
 
 [ -d "$TOPDIR" ] || { echo "找不到源码目录: $TOPDIR"; exit 1; }
 [ -f "$PATCH" ] || { echo "找不到补丁: $PATCH"; exit 1; }
+TOPDIR="$(cd "$TOPDIR" && pwd)"
+PATCH="$(cd "$(dirname "$PATCH")" && pwd)/$(basename "$PATCH")"
 cd "$TOPDIR"
 
 # MSYS2/Windows 沙盘适配：启用原生符号链接，并绕过 NTFS 大小写不敏感检查
