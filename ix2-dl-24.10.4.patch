@@ -1,0 +1,387 @@
+diff --git a/package/boot/uboot-envtools/files/kirkwood b/package/boot/uboot-envtools/files/kirkwood
+index b6b483a..e055e00 100644
+--- a/package/boot/uboot-envtools/files/kirkwood
++++ b/package/boot/uboot-envtools/files/kirkwood
+@@ -21,6 +21,7 @@ iom,ix2-200|\
+ iom,ix4-200d|\
+ linksys,e4200-v2|\
+ linksys,ea4500|\
++lenovo,ix2-dl|\
+ netgear,readynas-duo-v2|\
+ raidsonic,ib-nas62x0|\
+ seagate,dockstar|\
+diff --git a/target/linux/kirkwood/base-files/etc/board.d/01_leds b/target/linux/kirkwood/base-files/etc/board.d/01_leds
+index c9c96e3..0b34818 100644
+--- a/target/linux/kirkwood/base-files/etc/board.d/01_leds
++++ b/target/linux/kirkwood/base-files/etc/board.d/01_leds
+@@ -12,6 +12,9 @@ case "$board" in
+ iom,ix2-200)
+ 	ucidef_set_led_timer "health" "health" "status:white:rebuild_led" "200" "800"
+ 	;;
++lenovo,ix2-dl)
++	ucidef_set_led_default "system" "system" "white:system" "1"
++	;;
+ linksys,e4200-v2|\
+ linksys,ea4500)
+ 	ucidef_set_led_default "pulse" "pulse" "viper:white:pulse" "1"
+diff --git a/target/linux/kirkwood/base-files/etc/board.d/02_network b/target/linux/kirkwood/base-files/etc/board.d/02_network
+index ff7897f..23e9de0 100644
+--- a/target/linux/kirkwood/base-files/etc/board.d/02_network
++++ b/target/linux/kirkwood/base-files/etc/board.d/02_network
+@@ -24,6 +24,7 @@ kirkwood_setup_interfaces()
+ 	iom,iconnect-1.1|\
+ 	iom,ix2-200|\
+ 	iptime,nas1|\
++	lenovo,ix2-dl|\
+ 	netgear,readynas-duo-v2|\
+ 	netgear,stora|\
+ 	raidsonic,ib-nas62x0|\
+diff --git a/target/linux/kirkwood/base-files/etc/init.d/hwmon_fancontrol b/target/linux/kirkwood/base-files/etc/init.d/hwmon_fancontrol
+index 1bd086a..e349aa9 100755
+--- a/target/linux/kirkwood/base-files/etc/init.d/hwmon_fancontrol
++++ b/target/linux/kirkwood/base-files/etc/init.d/hwmon_fancontrol
+@@ -18,6 +18,14 @@ boot() {
+ 		path_to_hwmon='/sys/class/hwmon/hwmon0'
+ 		echo 2 > "$path_to_hwmon/pwm1_enable" # fan is on pwm1
+ 		;;
++	lenovo,ix2-dl)
++		path_to_hwmon='/sys/devices/platform/ocp@f1000000/f1011000.i2c/i2c-0/0-002e/hwmon/hwmon0'
++		[ -d "$path_to_hwmon" ] || path_to_hwmon='/sys/class/hwmon/hwmon0'
++		echo 7 > "$path_to_hwmon/pwm1_auto_channels_temp"
++		echo 64 > "$path_to_hwmon/pwm1_auto_point1_pwm"
++		echo 255 > "$path_to_hwmon/pwm1_auto_point2_pwm"
++		echo 2 > "$path_to_hwmon/pwm1_enable" # automatic fan control on pwm1
++		;;
+ 	netgear,readynas-duo-v2)
+ 		path_to_hwmon='/sys/class/hwmon/hwmon0'
+ 		echo 1200 > "$path_to_hwmon/fan1_target" # set target rpm
+diff --git a/target/linux/kirkwood/config-6.6 b/target/linux/kirkwood/config-6.6
+index 751d3e6..955ccb9 100644
+--- a/target/linux/kirkwood/config-6.6
++++ b/target/linux/kirkwood/config-6.6
+@@ -253,6 +253,7 @@ CONFIG_REGMAP=y
+ CONFIG_REGMAP_MMIO=y
+ CONFIG_REGULATOR=y
+ CONFIG_REGULATOR_FIXED_VOLTAGE=y
++CONFIG_REGULATOR_GPIO=y
+ CONFIG_RTC_CLASS=y
+ CONFIG_RTC_DRV_MV=y
+ CONFIG_RTC_I2C_AND_SPI=y
+diff --git a/target/linux/kirkwood/files-6.6/arch/arm/boot/dts/marvell/kirkwood-lenovo-ix2-common.dtsi b/target/linux/kirkwood/files-6.6/arch/arm/boot/dts/marvell/kirkwood-lenovo-ix2-common.dtsi
+new file mode 100644
+index 0000000..075f3fd
+--- /dev/null
++++ b/target/linux/kirkwood/files-6.6/arch/arm/boot/dts/marvell/kirkwood-lenovo-ix2-common.dtsi
+@@ -0,0 +1,223 @@
++/*
++ * Common Device tree file for the Lenovo / Iomega IX2 Devices
++ *
++ * Copyright (c) 2015-2016 bodhi <mibodhi@gmail.com>
++ * Copyright (c) 2015      balbes150
++ *
++ * This file is licensed under the terms of the GNU General Public
++ * License version 2.  This program is licensed "as is" without any
++ * warranty of any kind, whether express or implied.
++ */
++// SPDX-License-Identifier: GPL-2.0-only
++#include "kirkwood.dtsi"
++#include "kirkwood-6282.dtsi"
++
++/ {
++	/* 256 MB RAM. */
++	memory {
++		device_type = "memory";
++		reg = <0x00000000 0x10000000>;
++	};
++
++	chosen {
++		bootargs = "console=ttyS0,115200n8";
++		stdout-path = &uart1;
++	};
++
++	ocp@f1000000 {
++		pinctrl: pin-controller@10000 {
++
++			pmx_power_off: pmx-power-off {
++				marvell,pins = "mpp36";
++				marvell,function = "gpio";
++			};
++
++			pmx_sata1_power: pmx-sata1-power {
++				marvell,pins = "mpp17";
++				marvell,function = "gpio";
++			};
++
++			pmx_btn_power: pmx-btn-power {
++				marvell,pins = "mpp15";
++				marvell,function = "gpio";
++			};
++
++			pmx_btn_reset: pmx-btn-reset {
++				marvell,pins = "mpp29";
++				marvell,function = "gpio";
++			};
++
++			pmx_led_sys_white: pmx-led-sys-white {
++				marvell,pins = "mpp39";
++				marvell,function = "gpio";
++			};
++
++			pmx_led_sys_red: pmx-led-sys-red {
++				marvell,pins = "mpp37";
++				marvell,function = "gpio";
++			};
++
++			pmx_led_hdd_blue: pmx-led-hdd-blue {
++				marvell,pins = "mpp26";
++				marvell,function = "gpio";
++			};
++
++			pmx_led_hdd1_red: pmx-led-hdd1-red {
++				marvell,pins = "mpp25";
++				marvell,function = "gpio";
++			};
++
++			pmx_led_hdd2_red: pmx-led-hdd2-red {
++				marvell,pins = "mpp24";
++				marvell,function = "gpio";
++			};
++
++			pmx_led_brightness: pmx-led-brightness {
++				marvell,pins = "mpp40", "mpp41";
++				marvell,function = "gpio";
++			};
++		};
++
++		/* Second serial port is available on header "CN4". */
++		serial@12100 {
++			status = "okay";
++		};
++
++		rtc@10300 {
++			status = "okay";
++		};
++
++		i2c@11000 {
++			status = "okay";
++
++			adt7473: adt7473@2e {
++				compatible = "adi,adt7473";
++				reg = <0x2e>;
++			};
++
++			/* Also something at 0x64. Maybe Marvell i2c debug? */
++		};
++
++		sata@80000 {
++			status = "okay";
++
++			nr-ports = <2>;
++		};
++	};
++
++	gpio-poweroff {
++		compatible = "gpio-poweroff";
++		pinctrl-0 = <&pmx_power_off>;
++		pinctrl-names = "default";
++		gpios = <&gpio1 4 GPIO_ACTIVE_HIGH>;
++	};
++
++	gpio-keys {
++		compatible = "gpio-keys";
++		#address-cells = <1>;
++		#size-cells = <0>;
++		pinctrl-0 = <&pmx_btn_power &pmx_btn_reset>;
++		pinctrl-names = "default";
++
++		power {
++			label = "Power Button";
++			linux,code = <KEY_POWER>;
++			gpios = <&gpio0 15 GPIO_ACTIVE_HIGH>;
++		};
++
++		reset {
++			label = "Reset Button";
++			linux,code = <KEY_RESTART>;
++			gpios = <&gpio0 29 GPIO_ACTIVE_LOW>;
++		};
++	};
++
++	gpio-leds {
++		compatible = "gpio-leds";
++		pinctrl-0 = <&pmx_led_sys_white &pmx_led_sys_red
++			     &pmx_led_hdd_blue
++			     &pmx_led_hdd1_red &pmx_led_hdd2_red>;
++		pinctrl-names = "default";
++
++		led_power: white-sys {
++			label = "white:system";
++			gpios = <&gpio1 7 GPIO_ACTIVE_HIGH>;
++			default-state = "on";
++		};
++
++		red-sys {
++			label = "red:system";
++			gpios = <&gpio1 5 GPIO_ACTIVE_HIGH>;
++		};
++
++		blue-hdd {
++			label = "blue:hdd";
++			gpios = <&gpio0 26 GPIO_ACTIVE_HIGH>;
++		};
++
++		red-hdd1 {
++			label = "red:hdd1";
++			gpios = <&gpio0 25 GPIO_ACTIVE_HIGH>;
++		};
++
++		red-hdd2 {
++			label = "red:hdd2";
++			gpios = <&gpio0 24 GPIO_ACTIVE_HIGH>;
++		};
++	};
++
++	regulators {
++		compatible = "simple-bus";
++		#address-cells = <1>;
++		#size-cells = <0>;
++		pinctrl-0 = <&pmx_led_brightness
++			     &pmx_sata1_power>;
++		pinctrl-names = "default";
++
++		led_brightness_reg: regulator@1 {
++			compatible = "regulator-gpio";
++			reg = <1>;
++			regulator-name = "LED brightness";
++			regulator-type = "voltage";
++			regulator-min-microvolt = <1100000>;
++			regulator-max-microvolt = <3300000>;
++			gpios = <&gpio1 9 GPIO_ACTIVE_HIGH
++				 &gpio1 8 GPIO_ACTIVE_HIGH>;
++			gpios-states = <1 1>;
++			state = <3300000 0x3
++				 2200000 0x1
++				 1100000 0x0>;
++			regulator-always-on;
++			regulator-boot-on;
++			enable-active-high;
++		};
++
++		sata1_power: regulator@2 {
++			compatible = "regulator-fixed";
++			reg = <2>;
++			regulator-name = "SATA1 Power";
++			regulator-min-microvolt = <5000000>;
++			regulator-max-microvolt = <5000000>;
++			regulator-always-on;
++			regulator-boot-on;
++			enable-active-high;
++			gpio = <&gpio0 17 GPIO_ACTIVE_HIGH>;
++		};
++	};
++};
++
++&mdio {
++	status = "okay";
++
++	ethphy0: ethernet-phy@0 {
++		reg = <0>;
++	};
++};
++
++&eth0 {
++	status = "okay";
++
++	ethernet0-port@0 {
++		phy-handle = <&ethphy0>;
++	};
++};
+diff --git a/target/linux/kirkwood/files-6.6/arch/arm/boot/dts/marvell/kirkwood-lenovo-ix2-dl.dts b/target/linux/kirkwood/files-6.6/arch/arm/boot/dts/marvell/kirkwood-lenovo-ix2-dl.dts
+new file mode 100644
+index 0000000..c90cdd1
+--- /dev/null
++++ b/target/linux/kirkwood/files-6.6/arch/arm/boot/dts/marvell/kirkwood-lenovo-ix2-dl.dts
+@@ -0,0 +1,52 @@
++/* Device tree file for the Lenovo / Iomega StorCenter ix2-dl NAS box.
++ *
++ * Copyright (c) 2017, Daniel Helgason <daniel.k.helgason @ gmail.com>
++ *
++ */
++// SPDX-License-Identifier: GPL-2.0-only
++/dts-v1/;
++
++#include "kirkwood-lenovo-ix2-common.dtsi"
++
++/ {
++	model = "Lenovo StorCenter ix2-dl";
++	compatible = "lenovo,ix2-dl", "marvell,kirkwood-88f6282", "marvell,kirkwood";
++
++	aliases {
++		led-boot = &led_power;
++		led-failsafe = &led_power;
++		led-running = &led_power;
++		led-upgrade = &led_power;
++	};
++};
++
++&nand {
++	status = "okay";
++	chip-delay = <35>;
++
++	partition@0 {
++		label = "uboot";
++		reg = <0x0 0x80000>;
++		read-only;
++	};
++
++	partition@0a0000 {
++		label = "uboot_env";
++		reg = <0xa0000 0x20000>;
++	};
++
++	partition@0c0000 {
++		label = "uboot_env2";
++		reg = <0xc0000 0x20000>;
++	};
++
++	partition@100000 {
++		label = "kernel";
++		reg = <0x100000 0x400000>;
++	};
++
++	partition@500000 {
++		label = "ubi";
++		reg = <0x500000 0x3f700000>;
++	};
++};
+diff --git a/target/linux/kirkwood/image/Makefile b/target/linux/kirkwood/image/Makefile
+index eaced92..4ac8373 100644
+--- a/target/linux/kirkwood/image/Makefile
++++ b/target/linux/kirkwood/image/Makefile
+@@ -269,6 +269,26 @@ define Device/iptime_nas1
+ endef
+ TARGET_DEVICES += iptime_nas1
+ 
++define Device/lenovo_ix2-dl
++  DEVICE_VENDOR := Lenovo
++  DEVICE_MODEL := StorCenter ix2-dl
++  DEVICE_DTS := kirkwood-lenovo-ix2-dl
++  DEVICE_PACKAGES := kmod-ata-marvell-sata kmod-fs-ext4 \
++	kmod-gpio-button-hotplug kmod-hwmon-adt7475 kmod-md-raid1 \
++	kmod-rtc-mv kmod-usb2 kmod-usb-storage kmod-fs-nfs \
++	ksmbd-server mdadm
++  PAGESIZE := 2048
++  SUBPAGESIZE := 512
++  BLOCKSIZE := 128k
++  KERNEL_SIZE := 4096k
++  KERNEL_IN_UBI :=
++  UBINIZE_OPTS := -E 5
++  IMAGE_SIZE := 1013500k
++  IMAGE/factory.bin := append-kernel | pad-to $$$$(KERNEL_SIZE) | append-ubi | \
++	check-size
++endef
++TARGET_DEVICES += lenovo_ix2-dl
++
+ define Device/linksys
+   $(Device/kernel-size-migration-linksys)
+   DEVICE_VENDOR := Linksys

@@ -1,0 +1,47 @@
+================================================================
+Iomega / Lenovo StorCenter ix2-dl  U-Boot 命令单（OpenWrt 24.10.4）
+串口：115200 / 8N1 / 无校验 / 无流控；接线前先拔掉两块硬盘
+红线：绝不擦写 0x0 - 0x100000（U-Boot 常驻区）
+================================================================
+
+【0】进 Marvell>> 后第一件事：完整存档
+printenv
+（把整屏输出复制留存，后续用于校准）
+
+【1】设置 OpenWrt 启动参数（只改环境变量，不写内核区）
+setenv mainlineLinux yes
+setenv arcNumber 1682
+setenv console 'console=ttyS0,115200'
+setenv mtdparts 'mtdparts=orion_nand:0x80000@0x0(uboot)ro,0x20000@0xa0000(uboot_env),0x20000@0xc0000(uboot_env2),0x400000@0x100000(kernel),0x3f700000@0x500000(ubi)'
+setenv owrt_bootargs_root 'root='
+setenv owrtboot 'nand read.e 0x800000 0x100000 0x400000; setenv bootargs ${console} ${mtdparts} ${owrt_bootargs_root}; bootm 0x800000'
+setenv bootcmd 'run owrtboot'
+setenv bootargs '${console} ${mtdparts} ${owrt_bootargs_root}'
+saveenv
+
+注：Marvell 1.1.4 若提示 ${console} 未展开，把 ${...} 全部换成 $(...) 重试。
+
+【2】电脑端准备 Tftpd64
+- 静态 IP：192.168.1.6，掩码 255.255.255.0
+- TFTP 根目录放：openwrt-24.10.4-kirkwood-generic-lenovo_ix2-dl-initramfs-uImage
+- 网线直连 ix2-dl 的 GbE 口
+
+【3】内存试跑（不写 NAND，可反复试）
+setenv serverip 192.168.1.6
+setenv ipaddr 192.168.1.13
+tftpboot 0x800000 openwrt-24.10.4-kirkwood-generic-lenovo_ix2-dl-initramfs-uImage
+bootm 0x800000
+
+成功后进入 OpenWrt initramfs Shell，执行串口一键诊断脚本（serial-diagnose.sh）。
+确认 SATA / 千兆网 / 1GB NAND / 风扇 / hwmon 全部正常后，才做第 4 步。
+
+【4】落盘（不可逆，写 NAND，回不去 LifeLine）
+WinSCP 传 openwrt-24.10.4-kirkwood-generic-lenovo_ix2-dl-sysupgrade.bin 到 /tmp
+sysupgrade -n /tmp/openwrt-24.10.4-kirkwood-generic-lenovo_ix2-dl-sysupgrade.bin
+
+重启后自动执行 owrtboot：从 0x100000 读 4MB 内核到 0x800000，mount_root 自动
+挂载 0x500000(ubi) 的 rootfs。
+
+【5】救回方式（若 bootcmd 出错但 U-Boot 仍在）
+重新断电进 Marvell>>，重跑【1】和【3】即可；若完全无输出，检查 TTL TXD/RXD
+是否交叉（两版资料相反，交换这两根），GND 接 Pin3，不要接 VCC。
